@@ -63,6 +63,9 @@
       n_must_unstated: "The listing doesn't mention {topic}, a must-have for you. Ask before you visit.",
       n_unclear: "The listing isn't clear about {topic}. Ask.",
       n_verify: "Double-check {topic} in the listing.",
+      n_ppr: "₪{value} per room is far below this city's ₪{limit}: it may be one room in a shared flat. Check before you call.",
+      n_form_rooms: "The form says {limit} rooms but the text says {value}: check which is right.",
+      n_form_floor: "The form says floor {limit} but the text says floor {value}: check which is right.",
       n_companion: "Some rooms may only have a fan. Ask which have air conditioning.",
       n_needs_floor: "Floor {value} is fine only if there's an elevator. Ask.",
       n_needs: "Fine only if it has {needs}. Ask.",
@@ -342,6 +345,9 @@
       n_must_unstated: "המודעה לא מציינת {topic}, וזו דרישת חובה שלך. כדאי לברר לפני שהולכים לראות.",
       n_unclear: "המודעה לא ברורה לגבי {topic}. כדאי לברר.",
       n_verify: "כדאי לבדוק שוב במודעה את {topic}.",
+      n_ppr: "₪{value} לחדר, הרבה מתחת ל־₪{limit} בעיר הזאת: ייתכן שזה חדר אחד בדירת שותפים. כדאי לבדוק לפני שמתקשרים.",
+      n_form_rooms: "בטופס כתוב {limit} חדרים אבל בטקסט {value}: כדאי לבדוק מה נכון.",
+      n_form_floor: "בטופס כתוב קומה {limit} אבל בטקסט קומה {value}: כדאי לבדוק מה נכון.",
       n_companion: "ייתכן שבחלק מהחדרים יש רק מאוורר. כדאי לשאול באילו יש מזגן.",
       n_needs_floor: "קומה {value} מתאימה רק אם יש מעלית. כדאי לברר.",
       n_needs: "מתאים רק אם יש {needs}. כדאי לברר.",
@@ -667,6 +673,10 @@
 
   /** One note about a listing, in words. info: the preference it's about (config.prefs[name]). */
   function note(n, info) {
+    if (n && typeof n.name === "string" && n.name.startsWith("sanity:")) {
+      const k = { "sanity:price_per_room": "n_ppr", "sanity:rooms": "n_form_rooms", "sanity:floor": "n_form_floor" }[n.name];
+      return k ? t(k, { value: num(n.value, n.name === "sanity:price_per_room" ? 0 : 1), limit: num(n.limit, n.name === "sanity:price_per_room" ? 0 : 1) }) : null;
+    }
     if (!info) return null;
     const tp = info.topic;
     const topic = topicText(info);

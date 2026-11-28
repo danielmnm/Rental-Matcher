@@ -837,6 +837,16 @@ def _outlook(listing: Listing, prefs: PreferenceSet, results: list[PreferenceRes
     }
 
 
+def _sanity_notes(listing: Listing) -> tuple[list[str], list[Note]]:
+    """Phase 5: the form contradicts the listing's own text (a check, never a hide)."""
+    from .sanity import form_text_conflicts
+    checks, notes = [], []
+    for field, form, said, words in form_text_conflicts(listing):
+        checks.append(f"The form says {field} {form:g} but the text says \"{words}\": check which is right")
+        notes.append(Note(name=f"sanity:{field}", kind="check", reason="conflicting", value=said, limit=form))
+    return checks, notes
+
+
 def score_listing(listing: Listing, prefs: PreferenceSet, priors: Optional[Priors] = None) -> ScoredListing:
     results: list[PreferenceResult] = []
     excluded_reasons: list[str] = []
@@ -1003,6 +1013,9 @@ def score_listing(listing: Listing, prefs: PreferenceSet, priors: Optional[Prior
         low, high = (round(100 * x, 1) for x in (low, high))
         expected = outlook["expected"]
 
+    sc, sn = _sanity_notes(listing)
+    checks.extend(sc)
+    notes.extend(sn)
     return ScoredListing(
         listing_id=listing.id,
         excluded=bool(excluded_reasons),
@@ -1029,7 +1042,14 @@ def rank(listings: list[Listing], prefs: PreferenceSet, priors: Optional[Priors]
     """Shown listings first, best first: the expected match times the
     chance every must-have holds (ties: higher low end first, then id for a
     stable order); hidden listings last."""
+    from .sanity import price_per_room_outliers
     scored = [score_listing(listing, prefs, priors) for listing in listings]
+    cheap = price_per_room_outliers(listings)  # Phase 5: maybe a room in a shared flat
+    for s in scored:
+        if s.listing_id in cheap:
+            ppr, mid = cheap[s.listing_id]
+            s.checks.append(f"\u20aa{ppr:,} per room is far below this city's \u20aa{mid:,}: it may be one room in a shared flat, check")
+            s.notes.append(Note(name="sanity:price_per_room", kind="check", reason="unexpected", value=ppr, limit=mid))
     return sorted(
         scored,
         key=lambda s: (

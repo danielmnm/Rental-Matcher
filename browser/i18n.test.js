@@ -53,3 +53,16 @@ test("suggestions and features in words", () => {
   assert.equal(I.dir(), "rtl");
   I.setLang("en");
 });
+
+test("Phase 5 sanity checks become sentences without a preference", () => {
+  for (const l of ["en", "he"]) {
+    I.setLang(l);
+    const ppr = I.note({ name: "sanity:price_per_room", kind: "check", reason: "unexpected", value: 550, limit: 1800 }, undefined);
+    const rooms = I.note({ name: "sanity:rooms", kind: "check", reason: "conflicting", value: 3, limit: 4 }, undefined);
+    const floor = I.note({ name: "sanity:floor", kind: "check", reason: "conflicting", value: 2, limit: 5 }, undefined);
+    for (const s of [ppr, rooms, floor]) assert.ok(s && !/\{\w+\}/.test(s), `${l}: ${s}`);
+    assert.match(ppr, /550/); assert.match(rooms, /4/); assert.match(floor, /5/);
+    assert.equal(I.note({ name: "sanity:unknown", kind: "check", reason: "x" }, undefined), null);
+  }
+  I.setLang("en");
+});
