@@ -67,6 +67,19 @@ def test_several_room_numbers_are_ambiguous_and_ignored():
     assert form_text_conflicts(L(1, 5000, rooms=4, text="3 חדרים, אפשר להפוך ל-4 חדרים")) == []
 
 
+def test_bedrooms_and_bathrooms_are_not_the_room_count():
+    assert form_text_conflicts(L(1, 5000, rooms=4, text="4 חדרים, 3 חדרי שינה, 2 חדרי רחצה")) == []
+    assert form_text_conflicts(L(1, 5000, rooms=4, text="3 חדרי שינה ומרפסת")) == []
+
+
+def test_half_room_rounding_is_not_a_conflict():
+    assert form_text_conflicts(L(1, 5000, rooms=3.5, text="דירת 3 חדרים")) == []
+
+
+def test_parking_floor_is_not_the_flat_floor():
+    assert form_text_conflicts(L(1, 5000, floor=4, text="חניה בקומה -1")) == []
+
+
 def test_floor_conflict_and_building_height_is_not_the_floor():
     assert form_text_conflicts(L(1, 5000, floor=3, text="קומה 3 מתוך 5")) == []
     [(field, form, said, _)] = form_text_conflicts(L(1, 5000, floor=5, text="בקומה 2, נוף פתוח"))

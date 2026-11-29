@@ -30,7 +30,9 @@ PRICE_PER_ROOM_RATIO = 0.55
 # Below this many comparable listings in a city there is no fair median.
 MIN_COMPARABLES = 5
 
-_ROOMS_RE = re.compile(r"(?<![\d.])(\d{1,2}(?:\.5)?)\s*(?:חדרים|חדר|חד['׳]|rooms?\b)", re.IGNORECASE)
+# "חדר" only as a whole word: "3 חדרי שינה" (bedrooms) and "2 חדרי רחצה"
+# (bathrooms) are not the flat's room count, which includes the living room.
+_ROOMS_RE = re.compile(r"(?<![\d.])(\d{1,2}(?:\.5)?)\s*(?:חדרים|חדר(?![א-ת])|חד['׳]|rooms?\b)", re.IGNORECASE)
 _FLOOR_RE = re.compile(r"קומה\s*(-?\d{1,2})(?!\d)|(?<![\d.])(\d{1,2})(?:st|nd|rd|th)?\s+floor\b", re.IGNORECASE)
 
 
@@ -49,7 +51,10 @@ def _price_per_room(listing: Listing) -> Optional[float]:
 
 def price_per_room_outliers(listings: Iterable[Listing]) -> dict[str, tuple[float, float]]:
     """{listing id: (its price per room, the city's median)} for whole-place
-    listings priced far below the others in their city."""
+    listings priced far below the others in their city.
+
+    Needs the whole batch (a city median), so scoring.rank() adds this check;
+    score_listing() on a single listing cannot."""
     by_city: dict[str, list[tuple[Listing, float]]] = {}
     for listing in listings:
         ppr = _price_per_room(listing)
@@ -84,11 +89,13 @@ def form_text_conflicts(listing: Listing) -> list[tuple[str, float, float, str]]
         rooms = _distinct_numbers(_ROOMS_RE, text)
         if len(rooms) == 1:
             said = next(iter(rooms))
-            if abs(said - listing.rooms) >= 0.5:
+            # 3 vs 3.5 is normal rounding in listings, not a contradiction.
+            if abs(said - listing.rooms) > 0.5:
                 m = _ROOMS_RE.search(text)
                 out.append(("rooms", float(listing.rooms), said, m.group(0) if m else ""))
     if listing.floor is not None:
-        floors = _distinct_numbers(_FLOOR_RE, text)
+        # Negative floors in the text are parking or storage ("חניה בקומה -1"), not the flat.
+        floors = {f for f in _distinct_numbers(_FLOOR_RE, text) if f >= 0}
         if len(floors) == 1:
             said = next(iter(floors))
             if said != listing.floor:
