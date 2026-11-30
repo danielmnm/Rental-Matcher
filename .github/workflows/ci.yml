@@ -1,0 +1,38 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest playwright
+
+      - name: Install Chromium for the extension tests
+        run: python -m playwright install --with-deps chromium
+
+      - name: Python tests (tests that need the private listing samples are skipped)
+        run: python -m pytest -q
+
+      - name: Extension (JavaScript) tests
+        working-directory: browser
+        run: node --test
