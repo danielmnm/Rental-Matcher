@@ -18,3 +18,7 @@ _to_delete/
 preferences/*.json
 preferences/history/
 !preferences/example.json
+
+# local only: private history and backups
+/CHANGELOG.md
+_private-originals-*/
