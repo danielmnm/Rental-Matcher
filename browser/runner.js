@@ -44,6 +44,13 @@
     return /^\/realestate\/rent(\/|$)/.test(pathname || "");
   }
 
+  /** The background's page reader (siteGet: {status, url, text} or {error}) as a fetch, for a search on another site. */
+  const viaSite = (siteGet) => async (url) => {
+    const r = await siteGet(url);
+    if (!r || r.error) throw new Error((r && r.error) || "no answer");
+    return { status: r.status, url: r.url || url, text: async () => r.text || "" };
+  };
+
   const SITE = (id) => (/^(komo|madlan|facebook):/.exec(String(id)) || [null, "yad2"])[1];
   const cityKey = (c) => String(c || "").replace(/[-–]/g, " ").replace(/\s+/g, " ").trim();
 
@@ -217,7 +224,7 @@
       const unsureHoods = [];
       const away = [];
       for (const x of state.searches) {
-        // v1.67: Yad2 serves this place on another site (yad-il.co.il), which a Yad2 tab can't read: said, not read
+        // v1.67: Yad2 serves this place on another site (yad-il.co.il), which a Yad2 tab can't read: read last, below
         if (x.elsewhere) {
           away.push(x);
           continue;
@@ -265,9 +272,45 @@
         }
         if (searchCache && !s.stats.failedPages.length) await searchCache.set(x.path, { rows: s.rows, at: now(), total: x.total });
       }
+      // v1.69: a place on another site is read there by the background (siteGet: its public pages, no cookies).
+      // A pushback or a failed read there stops only that search, and it's named as missing.
+      const unread = [];
+      for (const x of away) {
+        if (!o.siteGet || !P.ORIGINS || !P.ORIGINS[x.elsewhere] || (o.shouldStop && o.shouldStop())) {
+          unread.push(x);
+          continue;
+        }
+        state.searching = x.label;
+        state.searchingHe = x.label_he || x.label;
+        emit();
+        let s;
+        try {
+          s = await P.searchRows(x.path, Object.assign({}, pace, { site: x.elsewhere, fetch: viaSite(o.siteGet) }));
+        } catch (e) {
+          unread.push(x);
+          continue;
+        }
+        stats.requests += s.stats.requests;
+        state.requests += s.stats.requests;
+        if (s.stats.stoppedBecause || !s.rows.length) {
+          unread.push(x);
+          continue;
+        }
+        x.seen = s.stats.seen;
+        x.total = typeof s.stats.total === "number" ? s.stats.total : null;
+        x.failed = s.stats.failedPages.length;
+        stats.pages += s.stats.pages;
+        stats.failedPages.push(...s.stats.failedPages.map((p) => `${x.label} ${p}`));
+        const f = hoodFilter(x, s.rows, o.S);
+        if (f.unsure) unsureHoods.push(x.label);
+        x.kept = s.rows.filter(f.keep).length;
+        for (const r of s.rows) if (f.keep(r) && !byId.has(r.id)) byId.set(r.id, r);
+        for (const r of s.rows) if (!f.keep(r)) state.outside[r.id] = r.hood_name || "";
+        x.area = areaOf(x, s.rows.filter(f.keep));
+      }
       state.search = Object.assign(stats, { seen: byId.size });
-      if (away.length) {
-        state.message = { key: "m_elsewhere", params: { x: away.map((x) => x.label).join(", "), site: away[0].elsewhere } };
+      if (unread.length) {
+        state.message = { key: "m_elsewhere", params: { x: unread.map((x) => x.label).join(", "), site: unread[0].elsewhere } };
       } else if (stats.failedPages.length) {
         state.message = { key: "m_pages_failed", params: { pages: stats.failedPages.join(", ") } };
       } else if (unsureHoods.length) {

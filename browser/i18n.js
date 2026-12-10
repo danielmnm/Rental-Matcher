@@ -126,7 +126,7 @@
       e_tab_closed: "The Yad2 tab was closed, so the search stopped. What was read is kept.",
       m_no_searches: "No searches set up yet. Open Setup and add a city.",
       m_pages_failed: "Some search pages couldn't be read; listings on them are missing from this search.",
-      m_elsewhere: "Yad2 shows {x} on a separate site ({site}) that this version can't read yet, so Yad2's listings there are missing.",
+      m_elsewhere: "Yad2 shows {x} on a separate site ({site}) that couldn't be read this time, so Yad2's listings there are missing.",
       m_routes_failed: "Some travel times couldn't be worked out; those listings show an estimate.",
       m_stopped: "Stopped. What was read is below.", m_score_retry: "Scoring paused for a moment; it's tried again at the end.",
       // popup
@@ -402,7 +402,7 @@
       e_tab_closed: "הלשונית של יד2 נסגרה, ולכן החיפוש נעצר. מה שנקרא נשמר.",
       m_no_searches: "עוד לא הוגדרו חיפושים. פתחו את ההגדרות והוסיפו עיר.",
       m_pages_failed: "חלק מעמודי החיפוש לא נקראו, והמודעות שבהם חסרות בחיפוש הזה.",
-      m_elsewhere: "יד2 מציגה את {x} באתר נפרד ({site}) שהגרסה הזו עדיין לא יודעת לקרוא, ולכן המודעות של יד2 שם חסרות.",
+      m_elsewhere: "יד2 מציגה את {x} באתר נפרד ({site}) שלא הצלחנו לקרוא הפעם, ולכן המודעות של יד2 שם חסרות.",
       m_routes_failed: "חלק מזמני ההגעה לא חושבו, ובמודעות האלה מוצגת הערכה.",
       m_stopped: "נעצר. מה שנקרא מופיע למטה.", m_score_retry: "הדירוג נעצר לרגע וינסה שוב בסוף.",
       pp_intro: "קורא את החיפושים שלך ומציג את המודעות שמתאימות.", pp_takes: "לוקח בערך {t} ({what}).",

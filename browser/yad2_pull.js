@@ -43,6 +43,8 @@
   // under "yad2" ("private" and "agency" are gone). Without it a search read only the paid slots
   // (platinum, trio, ...), a handful a page. The old names stay in case a page still sends them.
   const SEARCH_GROUPS = ["yad2", "private", "agency", "platinum", "kingOfTheHar", "trio", "booster", "leadingBroker"];
+  // v1.69: where Yad2 sends some places (Ma'ale Adumim, Ariel: yad-il.co.il); read there through the extension's background
+  const ORIGINS = { "yad-il.co.il": "https://www.yad-il.co.il" };
   const ITEM_URL = (id) => `https://www.yad2.co.il/realestate/item/${encodeURIComponent(id)}`;
   const PUSHBACK = new Set([403, 429, 503]);
   const BOT_CHECK = /captcha|perimeterx|px-captcha|radware|shieldsquare|perfdrive|are you a (?:human|robot)|access denied/i;
@@ -442,15 +444,16 @@
    * pages are read there, with our own parameters kept, so each page is
    * one request, not two. null: no change (or not a Yad2 rentals page).
    */
-  function rebase(base, finalUrl) {
+  function rebase(base, finalUrl, origin) {
+    const home = origin || "https://www.yad2.co.il"; // v1.69: or the other site the search is read on
     let b, f;
     try {
-      b = new URL(base, "https://www.yad2.co.il");
-      f = new URL(finalUrl, "https://www.yad2.co.il");
+      b = new URL(base, home);
+      f = new URL(finalUrl, home);
     } catch (e) {
       return null;
     }
-    if (f.hostname !== "www.yad2.co.il" || !/^\/realestate\/rent(\/|$)/.test(f.pathname)) return null;
+    if (f.hostname !== new URL(home).hostname || !/^\/realestate\/rent(\/|$)/.test(f.pathname)) return null;
     const params = new URLSearchParams(b.search);
     params.delete("page");
     for (const [k, v] of f.searchParams) if (k !== "page" && !params.has(k)) params.set(k, v);
@@ -466,6 +469,9 @@
 
   async function searchRows(base, opts) {
     base = cityCode(base);
+    // v1.69: opts.site reads the search on another site Yad2 sends it to (ORIGINS), by full address
+    const origin = opts && opts.site ? ORIGINS[opts.site] : null;
+    if (opts && opts.site && !origin) throw new Error(`not a site we read: ${opts.site}`);
     const lim = makeLimiter(opts || {});
     const t0 = lim.now();
     const rows = new Map();
@@ -474,10 +480,10 @@
     const failed = new Set();
     async function read(p) {
       for (let attempt = 1; ; attempt++) {
-        const r = await lim.get(`${base}${sep}page=${p}`);
+        const r = await lim.get(`${origin || ""}${base}${sep}page=${p}`);
         if (r.stopped) return null;
         if (p === 1 && !r.blocked && r.url) {
-          const moved = rebase(base, r.url);
+          const moved = rebase(base, r.url, origin);
           if (moved) {
             base = moved;
             sep = "&";
@@ -625,7 +631,7 @@
 
   const api = {
     DEFAULTS, ITEM_URL, nextData, itemData, looksBlocked, scrub, toExtract, toRow, fingerprint, feed,
-    makeLimiter, runQueue, fetchItems, extractsOf, searchRows, cityCode, rebase, routeTable, memoryCache, idbCache,
+    makeLimiter, runQueue, fetchItems, extractsOf, searchRows, cityCode, rebase, ORIGINS, routeTable, memoryCache, idbCache,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RentalPull = api;
