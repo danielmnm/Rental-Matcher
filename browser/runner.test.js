@@ -258,3 +258,46 @@ test("v1.67: a search Yad2 serves on another site is named in the message and ne
     globalThis.fetch = realFetch;
   }
 });
+
+test("v1.69: a search Yad2 serves on yad-il.co.il is read there through the background; a pushback there leaves it named", async () => {
+  const h = toyHelper();
+  const call = async (path, body) => {
+    const r = await h.call(path, body);
+    if (path === "/config") r.body.searches = [{ label: "Bat Yam", path: "/realestate/rent?city=6600" },
+      { label: "Ma'ale Adumim", label_he: "מעלה אדומים", path: "/realestate/rent?city=3616", elsewhere: "yad-il.co.il" }];
+    return r;
+  };
+  const run = async (status) => {
+    const web = fakeWeb();
+    const asked = [];
+    const siteGet = async (url) => {
+      asked.push(url);
+      if (status !== 200) return { status, url, text: "" };
+      const rows = ["M1", "M2"].map((id) => row(id, 31.77));
+      return { status, url, text: nd([{ queryKey: ["realestate", "rent-feed"], state: { data: { yad2: rows, pagination: { total: 2, totalPages: 1 } } } }]) };
+    };
+    const fetch = async (url) => {
+      const id = url.includes("/item/") && url.split("/item/")[1];
+      if (id && id.startsWith("M")) return { status: 200, url, text: async () => nd([{ queryKey: ["item", id], state: { data: item(id, 31.77) } }]) };
+      return web.fetch(url);
+    };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = fetch;
+    try {
+      const s = await R.runPull({ call, P, siteGet, cache: { listings: P.memoryCache(), routes: P.memoryCache() }, pullOpts: { ...FAST, fetch } });
+      return { s, asked };
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  };
+  const ok = await run(200);
+  assert.equal(ok.s.stage, "done");
+  assert.deepEqual(ok.asked, ["https://www.yad-il.co.il/realestate/rent?city=3616&maxPrice=5450&page=1"]);
+  assert.notDeepEqual(ok.s.message && ok.s.message.key, "m_elsewhere");
+  assert.equal(ok.s.searches.find((x) => x.elsewhere).seen, 2);
+  assert.equal(ok.s.shown, 8); // Bat Yam's 6 and the two read on yad-il.co.il
+  const blocked = await run(403);
+  assert.equal(blocked.s.stage, "done");
+  assert.deepEqual(blocked.s.message, { key: "m_elsewhere", params: { x: "Ma'ale Adumim", site: "yad-il.co.il" } });
+  assert.equal(blocked.s.shown, 6); // the Yad2 search ran as usual
+});

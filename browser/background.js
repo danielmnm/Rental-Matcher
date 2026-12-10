@@ -314,12 +314,16 @@ async function finished(tab, summary) {
 
 // ---- other sites ---------------------------------------------------------------------
 //
-// Komo's public pages, fetched here for a pull (a page can't read another
+// Komo's public pages (and yad-il.co.il's rentals search pages, v1.69), fetched here for a pull (a page can't read another
 // site; the extension can). Only Komo's results and listing pages, with no
 // cookies (so never as the user's Komo account) and nothing sent but the
 // address. Madlan is never fetched: it answers fetches with a bot check.
 
-const SITE_OK = /^https:\/\/www\.komo\.co\.il\/code\/nadlan\/(?:apartments-for-rent\.asp\?[^#]*|details\/\?modaaNum=\d+)$/;
+const SITE_OK = new RegExp([
+  /^https:\/\/www\.komo\.co\.il\/code\/nadlan\/(?:apartments-for-rent\.asp\?[^#]*|details\/\?modaaNum=\d+)$/.source,
+  // v1.69: the rentals search pages of the site Yad2 sends some places to (Ma'ale Adumim, Ariel)
+  /^https:\/\/www\.yad-il\.co\.il\/realestate\/rent(?:\/[a-z-]+)?\?[^#]*$/.source,
+].join("|"));
 
 async function siteGet(url) {
   if (typeof url !== "string" || !SITE_OK.test(url)) return { error: "not a page we read" };
@@ -375,7 +379,7 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
   if (msg.type === "helper" && typeof msg.path === "string" && /^\/[a-z]+$/.test(msg.path)) {
     return reply(() => helper(msg.path, msg.body));
   }
-  // Komo pages for the pull running in a Yad2 tab
+  // Komo (and yad-il.co.il search) pages for the pull running in a Yad2 tab
   if (msg.type === "site" && sender.tab && /^https:\/\/www\.yad2\.co\.il\//.test(sender.url || sender.tab.url || "")) {
     return reply(() => siteGet(msg.url));
   }

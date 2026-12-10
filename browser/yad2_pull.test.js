@@ -445,3 +445,23 @@ test("v1.63: a search row keeps its street and house number; a short city code g
   assert.equal(P.cityCode("/realestate/rent?city=5000&page=2"), "/realestate/rent?city=5000&page=2");
   assert.equal(P.cityCode("/realestate/rent/south?area=21&city=0070"), "/realestate/rent/south?area=21&city=0070");
 });
+
+test("v1.69: a search on yad-il.co.il is read by full address and rebased there, never back to Yad2", async () => {
+  const { rebase } = P;
+  const yi = P.ORIGINS["yad-il.co.il"];
+  assert.equal(rebase("/realestate/rent?city=3616", "https://www.yad-il.co.il/realestate/rent/east?area=90&city=3616", yi),
+    "/realestate/rent/east?city=3616&area=90");
+  assert.equal(rebase("/realestate/rent?city=3616", "https://www.yad2.co.il/realestate/rent/east?area=90&city=3616", yi), null);
+  assert.equal(rebase("/realestate/rent?city=3616", "https://www.yad-il.co.il/realestate/rent/east?area=90&city=3616"), null);
+  const asked = [];
+  const fetch = async (url) => {
+    asked.push(url);
+    const html = `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { dehydratedState: { queries: [
+      { queryKey: ["realestate-rent-feed", {}], state: { data: { yad2: [{ token: "m1", price: 4000, address: {} }], pagination: { total: 1, totalPages: 1 } } } }] } } } })}</script>`;
+    return { status: 200, url, text: async () => html };
+  };
+  const out = await P.searchRows("/realestate/rent?city=3616", { site: "yad-il.co.il", fetch, minGapMs: 0, sleep: async () => {} });
+  assert.deepEqual(out.rows.map((r) => r.id), ["m1"]);
+  assert.deepEqual(asked, ["https://www.yad-il.co.il/realestate/rent?city=3616&page=1"]);
+  await assert.rejects(P.searchRows("/realestate/rent?city=3616", { site: "example.com", fetch }), /not a site we read/);
+});
