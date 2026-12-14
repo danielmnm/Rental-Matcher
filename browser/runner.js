@@ -223,6 +223,7 @@
       const stats = { pages: 0, requests: 0, seen: 0, failedPages: [] };
       const unsureHoods = [];
       const away = [];
+      const awaySite = {}; // v1.69: listing id -> the other site it was found on (opened there, below)
       for (const x of state.searches) {
         // v1.67: Yad2 serves this place on another site (yad-il.co.il), which a Yad2 tab can't read: read last, below
         if (x.elsewhere) {
@@ -292,7 +293,7 @@
         }
         stats.requests += s.stats.requests;
         state.requests += s.stats.requests;
-        if (s.stats.stoppedBecause || !s.rows.length) {
+        if (s.stats.stoppedBecause || (!s.rows.length && (s.stats.failedPages.length || typeof s.stats.total !== "number"))) {
           unread.push(x);
           continue;
         }
@@ -304,7 +305,11 @@
         const f = hoodFilter(x, s.rows, o.S);
         if (f.unsure) unsureHoods.push(x.label);
         x.kept = s.rows.filter(f.keep).length;
-        for (const r of s.rows) if (f.keep(r) && !byId.has(r.id)) byId.set(r.id, r);
+        for (const r of s.rows) {
+          if (!f.keep(r)) continue;
+          if (!byId.has(r.id)) byId.set(r.id, r);
+          awaySite[r.id] = x.elsewhere; // even one a Yad2 search had too: Yad2's address for it redirects there
+        }
         for (const r of s.rows) if (!f.keep(r)) state.outside[r.id] = r.hood_name || "";
         x.area = areaOf(x, s.rows.filter(f.keep));
       }
@@ -449,6 +454,9 @@
       };
       const want = { yad2: [], komo: [], madlan: [], facebook: [] };
       for (const id of plan.fetch) want[SITE(id)].push(id);
+      // v1.69: Yad2 ids found on another site open there, through the background (a Yad2 tab can't follow Yad2's redirect)
+      const awayIds = want.yad2.filter((id) => awaySite[id]);
+      want.yad2 = want.yad2.filter((id) => !awaySite[id]);
       const pool = (o.pool && o.pool.items) || {};
       // Madlan and Facebook are never fetched: a page the user opened (a post he kept), or else what its results page said
       for (const id of want.madlan.concat(want.facebook)) {
@@ -467,7 +475,24 @@
         } else komoLeft.push(id);
       }
       const [r, k] = await Promise.all([
-        P.fetchItems(want.yad2, Object.assign({}, pace, { cache: o.cache && o.cache.listings, fingerprints, onResult })),
+        P.fetchItems(want.yad2, Object.assign({}, pace, { cache: o.cache && o.cache.listings, fingerprints, onResult }))
+          .then(async (r) => {
+            if (!awayIds.length) return r;
+            if (!o.siteGet || r.stats.stoppedBecause) {
+              for (const id of awayIds) onResult(id, { status: "stopped", error: r.stats.stoppedBecause || "not opened", fromCache: false, attempts: 0 });
+              return r;
+            }
+            // a pushback there stops only these listings, and says so (not as Yad2's, and the pull goes on)
+            const site = awaySite[awayIds[0]];
+            const awayResult = (id, res) => onResult(id, res.status === "stopped" && res.error !== "stopped by you"
+              ? Object.assign({}, res, { error: `${site} asked us to slow down, so its listings weren't opened this time; nothing was forced` }) : res);
+            const a = await P.fetchItems(awayIds, Object.assign({}, pace, { cache: o.cache && o.cache.listings, fingerprints, onResult: awayResult,
+              fetch: viaSite(o.siteGet), itemUrl: (id) => P.AWAY_ITEM_URL(awaySite[id], id) }));
+            r.stats.requests += a.stats.requests;
+            if (a.stats.stoppedBecause === "stopped by you") r.stats.stoppedBecause = a.stats.stoppedBecause;
+            else if (a.stats.stoppedBecause && !state.message) state.message = { key: "m_elsewhere_items", params: { site } };
+            return r;
+          }),
         komoLeft.length && o.S && o.siteGet
           ? o.S.komoItems(komoLeft, { get: o.siteGet, rows: rowById, gapMs: o.siteGapMs, shouldStop: o.shouldStop, cache: o.cache && o.cache.listings,
             onResult, now, sleep: o.sleep })
@@ -585,7 +610,7 @@
   /** v1.40: a listing's id from what the user pastes: a Yad2, Komo or Madlan link, or a bare Yad2 token. */
   function listingId(text) {
     const s = String(text || "").trim();
-    let m = s.match(/yad2\.co\.il\/(?:realestate\/)?item\/(?:[a-z-]+\/)*([A-Za-z0-9]+)/);
+    let m = s.match(/(?:yad2|yad-il)\.co\.il\/(?:realestate\/)?item\/(?:[a-z-]+\/)*([A-Za-z0-9]+)/);
     if (m) return m[1];
     m = s.match(/komo\.co\.il\/.*[?&]modaaNum=(\d+)/);
     if (m) return `komo:${m[1]}`;

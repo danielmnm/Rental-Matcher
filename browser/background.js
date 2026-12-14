@@ -321,14 +321,17 @@ async function finished(tab, summary) {
 
 const SITE_OK = new RegExp([
   /^https:\/\/www\.komo\.co\.il\/code\/nadlan\/(?:apartments-for-rent\.asp\?[^#]*|details\/\?modaaNum=\d+)$/.source,
-  // v1.69: the rentals search pages of the site Yad2 sends some places to (Ma'ale Adumim, Ariel)
-  /^https:\/\/www\.yad-il\.co\.il\/realestate\/rent(?:\/[a-z-]+)?\?[^#]*$/.source,
+  // v1.69: the site Yad2 sends some places to (Ma'ale Adumim, Ariel): its rentals search pages, which it
+  // moves to a regional path (/realestate/rent/partnership/east?...), and its listing pages by token
+  /^https:\/\/www\.yad-il\.co\.il\/realestate\/(?:rent(?:\/[a-z-]+)*\?[^#]*|item\/[A-Za-z0-9]+)$/.source,
 ].join("|"));
 
 async function siteGet(url) {
   if (typeof url !== "string" || !SITE_OK.test(url)) return { error: "not a page we read" };
   try {
     const r = await fetch(url, { credentials: "omit", cache: "no-store", redirect: "follow" });
+    // v1.69: a redirect is followed only within the same site
+    if (r.url && new URL(r.url).hostname !== new URL(url).hostname) return { error: "moved to another site" };
     const text = r.status === 200 ? await r.text() : "";
     return { status: r.status, url: r.url, text: text.slice(0, 3e6) };
   } catch (e) {

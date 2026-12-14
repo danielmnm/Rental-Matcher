@@ -273,12 +273,15 @@ test("v1.69: a search Yad2 serves on yad-il.co.il is read there through the back
     const siteGet = async (url) => {
       asked.push(url);
       if (status !== 200) return { status, url, text: "" };
+      const id = url.includes("/item/") && url.split("/item/")[1];
+      if (id) return { status, url, text: nd([{ queryKey: ["item", id], state: { data: item(id, 31.77) } }]) };
       const rows = ["M1", "M2"].map((id) => row(id, 31.77));
       return { status, url, text: nd([{ queryKey: ["realestate", "rent-feed"], state: { data: { yad2: rows, pagination: { total: 2, totalPages: 1 } } } }]) };
     };
     const fetch = async (url) => {
       const id = url.includes("/item/") && url.split("/item/")[1];
-      if (id && id.startsWith("M")) return { status: 200, url, text: async () => nd([{ queryKey: ["item", id], state: { data: item(id, 31.77) } }]) };
+      // as live (14 Dec): Yad2 redirects a yad-il listing to yad-il.co.il, which a Yad2 tab's fetch can't follow
+      if (id && id.startsWith("M")) throw new TypeError("Failed to fetch");
       return web.fetch(url);
     };
     const realFetch = globalThis.fetch;
@@ -292,7 +295,10 @@ test("v1.69: a search Yad2 serves on yad-il.co.il is read there through the back
   };
   const ok = await run(200);
   assert.equal(ok.s.stage, "done");
-  assert.deepEqual(ok.asked, ["https://www.yad-il.co.il/realestate/rent?city=3616&maxPrice=5450&page=1"]);
+  assert.deepEqual(ok.asked, ["https://www.yad-il.co.il/realestate/rent?city=3616&maxPrice=5450&page=1",
+    "https://www.yad-il.co.il/realestate/item/M1", "https://www.yad-il.co.il/realestate/item/M2"]);
+  assert.equal(ok.s.notOpened.length, 0); // its listings were opened on yad-il.co.il, not from the Yad2 tab
+  assert.equal(ok.s.read.ok, 8);
   assert.notDeepEqual(ok.s.message && ok.s.message.key, "m_elsewhere");
   assert.equal(ok.s.searches.find((x) => x.elsewhere).seen, 2);
   assert.equal(ok.s.shown, 8); // Bat Yam's 6 and the two read on yad-il.co.il
@@ -300,4 +306,57 @@ test("v1.69: a search Yad2 serves on yad-il.co.il is read there through the back
   assert.equal(blocked.s.stage, "done");
   assert.deepEqual(blocked.s.message, { key: "m_elsewhere", params: { x: "Ma'ale Adumim", site: "yad-il.co.il" } });
   assert.equal(blocked.s.shown, 6); // the Yad2 search ran as usual
+});
+
+test("v1.69: yad-il.co.il listings: a shared one opens there too, a pushback there is named as that site's, an empty search there is no error", async () => {
+  const run = async ({ ids = ["M1", "M2"], itemStatus = 200 } = {}) => {
+    const h = toyHelper();
+    const call = async (path, body) => {
+      const r = await h.call(path, body);
+      if (path === "/config") r.body.searches = [{ label: "Bat Yam", path: "/realestate/rent?city=6600" },
+        { label: "Ariel", path: "/realestate/rent?city=3570", elsewhere: "yad-il.co.il" }];
+      return r;
+    };
+    const web = fakeWeb();
+    const asked = [];
+    const siteGet = async (url) => {
+      asked.push(url);
+      const id = url.includes("/item/") && url.split("/item/")[1];
+      if (id) return itemStatus === 200 ? { status: 200, url, text: nd([{ queryKey: ["item", id], state: { data: item(id, 32.01) } }]) }
+        : { status: itemStatus, url, text: "" };
+      return { status: 200, url, text: nd([{ queryKey: ["realestate", "rent-feed"], state: { data: { yad2: ids.map((i) => row(i, 32.01)),
+        pagination: { total: ids.length, totalPages: ids.length ? 1 : 0 } } } }]) };
+    };
+    // as live: a Yad2 tab can't open what Yad2 redirects to yad-il.co.il
+    const fetch = async (url) => {
+      const id = url.includes("/item/") && url.split("/item/")[1];
+      if (id && ids.includes(id)) throw new TypeError("Failed to fetch");
+      return web.fetch(url);
+    };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = fetch;
+    try {
+      return { s: await R.runPull({ call, P, siteGet, cache: { listings: P.memoryCache(), routes: P.memoryCache() }, pullOpts: { ...FAST, fetch } }), asked };
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  };
+  // L1 is in the Yad2 search too: it still opens on yad-il.co.il, not from the Yad2 tab
+  const shared = await run({ ids: ["L1", "M1"] });
+  assert.equal(shared.s.stage, "done");
+  assert.ok(shared.asked.includes("https://www.yad-il.co.il/realestate/item/L1"));
+  assert.equal(shared.s.notOpened.length, 0);
+  // a pushback while opening its listings: only those stop, named as yad-il.co.il's; the pull finishes
+  const pushed = await run({ itemStatus: 403 });
+  assert.equal(pushed.s.stage, "done");
+  assert.equal(pushed.s.stoppedBecause, null);
+  assert.deepEqual(pushed.s.message, { key: "m_elsewhere_items", params: { site: "yad-il.co.il" } });
+  assert.ok(pushed.s.notOpened.length >= 1 && pushed.s.notOpened.every((x) => /^yad-il\.co\.il asked us/.test(x.why)));
+  // nothing listed there at this price: read fine, not "couldn't be read"
+  const empty = await run({ ids: [] });
+  assert.equal(empty.s.stage, "done");
+  assert.notEqual(empty.s.message && empty.s.message.key, "m_elsewhere");
+  assert.equal(empty.s.searches.find((x) => x.elsewhere).seen, 0);
+  // a pasted yad-il.co.il link is recognised
+  assert.equal(R.listingId("https://www.yad-il.co.il/realestate/item/partnership/east/gy0dhv42?opened-from=feed"), "gy0dhv42");
 });

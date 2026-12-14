@@ -46,6 +46,8 @@
   // v1.69: where Yad2 sends some places (Ma'ale Adumim, Ariel: yad-il.co.il); read there through the extension's background
   const ORIGINS = { "yad-il.co.il": "https://www.yad-il.co.il" };
   const ITEM_URL = (id) => `https://www.yad2.co.il/realestate/item/${encodeURIComponent(id)}`;
+  // v1.69: a listing found on another site opens there (a Yad2 address redirects to it, which a Yad2 tab can't follow)
+  const AWAY_ITEM_URL = (site, id) => `${ORIGINS[site]}/realestate/item/${encodeURIComponent(id)}`;
   const PUSHBACK = new Set([403, 429, 503]);
   const BOT_CHECK = /captcha|perimeterx|px-captcha|radware|shieldsquare|perfdrive|are you a (?:human|robot)|access denied/i;
   const OSRM = "https://routing.openstreetmap.de";
@@ -366,7 +368,7 @@
       let attempt = 0;
       for (;;) {
         attempt++;
-        const r = await lim.get(ITEM_URL(id));
+        const r = await lim.get(o.itemUrl ? o.itemUrl(id) : ITEM_URL(id));
         if (r.stopped) return done(id, { status: "stopped", error: lim.stopped, fromCache: false, attempts: attempt - 1 });
         if (r.blocked) {
           if (lim.stopped) return done(id, { status: "stopped", error: lim.stopped, fromCache: false, attempts: attempt });
@@ -631,7 +633,7 @@
 
   const api = {
     DEFAULTS, ITEM_URL, nextData, itemData, looksBlocked, scrub, toExtract, toRow, fingerprint, feed,
-    makeLimiter, runQueue, fetchItems, extractsOf, searchRows, cityCode, rebase, ORIGINS, routeTable, memoryCache, idbCache,
+    makeLimiter, runQueue, fetchItems, extractsOf, searchRows, cityCode, rebase, ORIGINS, AWAY_ITEM_URL, routeTable, memoryCache, idbCache,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RentalPull = api;
