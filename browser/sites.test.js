@@ -287,6 +287,22 @@ test("the place opens the cheapest copy: Yad2 unless another site asks less", ()
   assert.equal(C.bestOffer({ source: "yad2", url: "javascript:alert(1)", price: 1 }).best, null);
 });
 
+test("v1.67: directions go to the listing's own address, keyless, with no starting point", () => {
+  const C = require("./cards.js");
+  const u = C.directionsUrl({ street: "Habima Square", city: "Tel Aviv" });
+  assert.equal(u, "https://www.google.com/maps/dir/?api=1&destination=Habima%20Square%2C%20Tel%20Aviv");
+  assert.ok(!/origin=|key=/.test(u));
+  assert.equal(C.directionsUrl({ neighborhood: "Florentin", city: "Tel Aviv" }),
+    "https://www.google.com/maps/dir/?api=1&destination=Florentin%2C%20Tel%20Aviv"); // no street: the neighborhood
+  assert.equal(C.directionsUrl({ street: "Bahai Gardens, Haifa", city: "Haifa" }),
+    "https://www.google.com/maps/dir/?api=1&destination=Bahai%20Gardens%2C%20Haifa"); // the city once
+  assert.equal(C.directionsUrl({ city: "Tel Aviv" }), null); // a whole city is no place
+  assert.equal(C.directionsUrl({ street: "Habima Square" }), null); // no city: could be anywhere
+  assert.equal(C.directionsUrl({ street: 5, city: "Tel Aviv" }), null);
+  assert.equal(C.directionsUrl(null), null);
+  assert.ok(C.directionsUrl({ street: "a&b?c=#", city: "x" }).endsWith("destination=a%26b%3Fc%3D%23%2C%20x"));
+});
+
 test("v1.38: a second post on the same site is a link too, and the cheaper post opens", () => {
   const C = require("./cards.js");
   const a = "https://www.yad2.co.il/realestate/item/a1";
