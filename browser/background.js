@@ -314,17 +314,24 @@ async function finished(tab, summary) {
 
 // ---- other sites ---------------------------------------------------------------------
 //
-// Komo's public pages, fetched here for a pull (a page can't read another
+// Komo's public pages (and yad-il.co.il's rentals search pages, v1.69), fetched here for a pull (a page can't read another
 // site; the extension can). Only Komo's results and listing pages, with no
 // cookies (so never as the user's Komo account) and nothing sent but the
 // address. Madlan is never fetched: it answers fetches with a bot check.
 
-const SITE_OK = /^https:\/\/www\.komo\.co\.il\/code\/nadlan\/(?:apartments-for-rent\.asp\?[^#]*|details\/\?modaaNum=\d+)$/;
+const SITE_OK = new RegExp([
+  /^https:\/\/www\.komo\.co\.il\/code\/nadlan\/(?:apartments-for-rent\.asp\?[^#]*|details\/\?modaaNum=\d+)$/.source,
+  // v1.69: the site Yad2 sends some places to (Ma'ale Adumim, Ariel): its rentals search pages, which it
+  // moves to a regional path (/realestate/rent/partnership/east?...), and its listing pages by token
+  /^https:\/\/www\.yad-il\.co\.il\/realestate\/(?:rent(?:\/[a-z-]+)*\?[^#]*|item\/[A-Za-z0-9]+)$/.source,
+].join("|"));
 
 async function siteGet(url) {
   if (typeof url !== "string" || !SITE_OK.test(url)) return { error: "not a page we read" };
   try {
     const r = await fetch(url, { credentials: "omit", cache: "no-store", redirect: "follow" });
+    // v1.69: a redirect is followed only within the same site
+    if (r.url && new URL(r.url).hostname !== new URL(url).hostname) return { error: "moved to another site" };
     const text = r.status === 200 ? await r.text() : "";
     return { status: r.status, url: r.url, text: text.slice(0, 3e6) };
   } catch (e) {
@@ -375,7 +382,7 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
   if (msg.type === "helper" && typeof msg.path === "string" && /^\/[a-z]+$/.test(msg.path)) {
     return reply(() => helper(msg.path, msg.body));
   }
-  // Komo pages for the pull running in a Yad2 tab
+  // Komo (and yad-il.co.il search) pages for the pull running in a Yad2 tab
   if (msg.type === "site" && sender.tab && /^https:\/\/www\.yad2\.co\.il\//.test(sender.url || sender.tab.url || "")) {
     return reply(() => siteGet(msg.url));
   }
