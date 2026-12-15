@@ -159,6 +159,11 @@ CASES = [
     ("arnona", "ארנונה 117 מ\"ר", UNC),
     ("furniture", "אופציה לרהט", UNC),
     ("furniture", "מרוהטת חלקית, אפשרות לריהוט מלא", "items", ['says_partly_furnished']),  # furniture there, more on offer
+    # English furniture words in any letter case (a capital at a sentence start was missed)
+    ("furniture", "Fully furnished apartment", "items", ['says_furnished']),
+    ("furniture", "Unfurnished flat", "items", ['says_unfurnished']),
+    ("furniture", "Partially furnished", "items", ['says_partly_furnished']),
+    ("furniture", "Furnished Room", "not_stated"),  # a furnished room is still not the flat's own claim
     ("protected_space", "ללא ממ\"ד, יש מקלט בבניין", "yes"),
     ("protected_space", "יש ממ\"ד. ללא ממ\"ד", UNC),  # one kind said both ways
     # v4, from held-out batch 3's two wrong answers:
