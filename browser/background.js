@@ -178,7 +178,8 @@ async function startPull(here) {
     await setPull({ tabId: here.id, phase: "running", slow, startedAt: Date.now() });
     return { ok: true, start: true, slow };
   }
-  const first = (cfg.body.searches && cfg.body.searches[0] && cfg.body.searches[0].path) || "/realestate/rent";
+  const onYad2 = (cfg.body.searches || []).find((x) => x && x.path && !x.elsewhere); // v1.69: start on a search that stays on Yad2 (a yad-il one redirects the tab off Yad2, so it never says hello)
+  const first = (onYad2 && onYad2.path) || "/realestate/rent";
   const prev = p && p.own ? p.tabId : null;
   const tab = prev ? await findYad2Tab(prev) : null;
   if (tab && tab.id === prev) {
