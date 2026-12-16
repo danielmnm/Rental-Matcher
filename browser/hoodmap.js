@@ -164,6 +164,11 @@
   // don't); OSM France's serve it, with the same data. Its humanitarian style is the fallback.
   const TILES = (z, x, y) => `https://${"abc"[(x + y) % 3]}.tile.openstreetmap.fr/osmfr/${z}/${x}/${y}.png`;
   const TILES_2 = (z, x, y) => `https://${"abc"[(x + y) % 3]}.tile.openstreetmap.fr/hot/${z}/${x}/${y}.png`;
+  // The map's credit, as OSM's attribution guideline asks: the data's licence and the tile server, each linked.
+  const CREDITS = [
+    ["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
+    ["tiles OSM France", "https://www.openstreetmap.fr/"],
+  ];
   /**
    * v1.41: a tint for each area so no two neighbors share one: areas that share a corner of
    * their outlines are neighbors; the busiest are colored first (greedy). {id -> tint index}
@@ -265,7 +270,17 @@
     zoom.append(zin, zout);
     const attr = doc.createElement("div");
     attr.className = "hm-attr";
-    attr.textContent = opts.attribution || "© OpenStreetMap contributors · tiles OSM France";
+    if (opts.attribution) attr.textContent = opts.attribution;
+    else {
+      CREDITS.forEach(([text, href], i) => {
+        const a = doc.createElement("a");
+        a.href = href;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = text;
+        attr.append(...(i ? [" · ", a] : [a]));
+      });
+    }
     wrap.append(tiles, svg, zoom, attr, tip);
     container.append(wrap);
 
@@ -402,7 +417,7 @@
     // drag to move; a click without a drag picks
     let drag = null;
     wrap.addEventListener("pointerdown", (e) => {
-      if (e.target.closest(".hm-zoom")) return;
+      if (e.target.closest(".hm-zoom, .hm-attr")) return; // the credit's links must stay clickable
       drag = { x: e.clientX, y: e.clientY, c: c.slice(), moved: false, target: e.target };
       wrap.setPointerCapture(e.pointerId);
     });
@@ -457,7 +472,7 @@
     };
   }
 
-  const api = { tints, CSS, project, unproject, clipHalf, clipRect, area, centroid, cells, fit, create };
+  const api = { tints, CSS, CREDITS, project, unproject, clipHalf, clipRect, area, centroid, cells, fit, create };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RentalHoodMap = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
