@@ -25,6 +25,18 @@
   };
   const iso = (txt) => el("bdi", { dir: "auto", text: txt });
   const helper = (path, body) => chrome.runtime.sendMessage({ type: "helper", path, body });
+  // The address search's source, linked to its licence page when it has one (OpenStreetMap asks for this)
+  const SOURCE_LINKS = { OpenStreetMap: "https://www.openstreetmap.org/copyright" };
+  /** "From {src}." as [before, src, after], so the source can be a link: the text and its link, each kept apart. */
+  function sourceParts(t, source) {
+    const [before, after = ""] = t("su_from", { src: "\u0000" }).split("\u0000");
+    return { before, source: String(source || ""), after, href: SOURCE_LINKS[source] || null };
+  }
+  function sourceLine(t, source, cls) {
+    const p = sourceParts(t, source);
+    const src = p.href ? el("a", { href: p.href, target: "_blank", rel: "noopener noreferrer", text: p.source }) : p.source;
+    return el("span", { class: cls }, p.before, src, p.after);
+  }
 
   /** Israel's cities (CBS list, browser/data/cities.json): [[code, hebrew, english]]. */
   async function loadCities() {
@@ -141,7 +153,7 @@
     return { results: results ? Object.assign({}, results, { results: list.filter((x) => !gone.has(x.id)) }) : results, marks: m, removed };
   }
 
-  const api = { TLV, JAFFA, SEARCH_PATH, MUST, MUST_POINTS, STARTER, el, iso, helper, loadCities, cityEntries, findCity, yad2Where, yad2Path, loadHoods, citySearch, centersOf, pruneTo };
+  const api = { TLV, JAFFA, SEARCH_PATH, MUST, MUST_POINTS, STARTER, el, iso, helper, SOURCE_LINKS, sourceParts, sourceLine, loadCities, cityEntries, findCity, yad2Where, yad2Path, loadHoods, citySearch, centersOf, pruneTo };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RentalSetup = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -191,6 +191,10 @@ function renderList() {
     }
     if (!sh && tab === "hidden") list.append(notOpened(q));
   }
+  { // the routes' credit, once on the page, when trip times show
+    const credit = RentalCards.routeCredit(document, I, all);
+    if (credit) list.append(credit);
+  }
   // ways to see more: one line, the options on hover (v1.32)
   const line = tab === "all" ? RentalCards.moreLine(document, I, data.results && data.results.suggestions, async (x) => {
     const r = await chrome.runtime.sendMessage({ type: "helper", path: "/relax", body: { name: x.name, change: x.change } });

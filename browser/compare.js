@@ -138,6 +138,8 @@
     neither.addEventListener("click", () => choose("neither"));
     row.append(same, neither);
     stage.replaceChildren(pair, row);
+    const credit = RentalCards.routeCredit(document, I, current); // the routes' credit, when trip times show
+    if (credit) stage.append(credit);
   }
 
   async function choose(which) {
