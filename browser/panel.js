@@ -420,6 +420,8 @@
           d.append(u);
         });
       }
+      const credit = Cards.routeCredit(doc, I, results); // the routes' credit, once, when trip times show
+      if (credit) list.append(credit);
       fab.textContent = shown.length ? `${t("app")} · ${shown.length}` : t("app");
       if (anchor && before > 0) {
         const c = list.querySelector(`article.rm-card[data-id="${CSS_ESCAPE(anchor.id)}"]`);

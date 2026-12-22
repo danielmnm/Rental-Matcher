@@ -40,3 +40,17 @@ test("v1.67: a place Yad2 serves on another site is marked, not read as an empty
     globalThis.fetch = real;
   }
 });
+
+test("the address search links its source to OpenStreetMap's licence page, and only that source", () => {
+  const I = require("./i18n.js");
+  for (const l of ["en", "he"]) {
+    I.setLang(l);
+    const osm = R.sourceParts(I.t, "OpenStreetMap");
+    assert.equal(osm.href, "https://www.openstreetmap.org/copyright");
+    assert.equal(osm.before + osm.source + osm.after, I.t("su_from", { src: "OpenStreetMap" })); // the same words as before
+    const tt = R.sourceParts(I.t, "TomTom");
+    assert.equal(tt.href, null);
+    assert.equal(tt.before + tt.source + tt.after, I.t("su_from", { src: "TomTom" }));
+  }
+  I.setLang("en");
+});

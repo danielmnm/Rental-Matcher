@@ -750,7 +750,7 @@ function commuteItem(c) {
         update();
       } }, iso(pl.label)));
     }
-    picks.append(el("span", { class: "muted", text: t("su_from", { src: r.body.source }) }));
+    picks.append(RentalSetup.sourceLine(t, r.body.source, "muted"));
   } });
   const mode = el("select", {});
   for (const k of MODES) mode.append(el("option", { value: k, text: t(`mode_${k}`), selected: c.mode === k }));

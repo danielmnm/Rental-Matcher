@@ -69,6 +69,7 @@
   .rm-trip { display:flex; justify-content:space-between; gap:8px; }
   .rm-trip b { white-space:nowrap; }
   .rm-trip.est b { font-weight:500; color:var(--soft); }
+  .rm-credit { margin:14px 0 4px; font-size:11px; color:var(--soft); } .rm-credit a { color:inherit; }
   .rm-bubbles { display:flex; flex-wrap:wrap; gap:6px; }
   .rm-bub { border-radius:999px; padding:2px 9px; font-size:12px; border:1px solid transparent; }
   .rm-bub.good { background:var(--gbg); color:var(--g); border-color:#b7e1c4; }
@@ -779,7 +780,30 @@
     return line;
   }
 
-  const api = { timesFrom, photoless, hidesPhotoless, CSS, render, SAFE_LINK, siteOf, bestOffer, ICONS, safePhotos, moreLine };
+  // Trip times come from OSRM's public server (yad2_pull.js) on OpenStreetMap data, which asks for a credit
+  // wherever its results show: once per page, linked (docs/rental-matcher/work/2026-12-07-osrm-public-server-...).
+  const ROUTE_CREDITS = [
+    ["© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
+    ["credit_fix_map", "https://www.openstreetmap.org/fixthemap"],
+  ];
+  /** The one "Routes: OSRM · © OpenStreetMap contributors · Fix the map" line, or null when no listing has a trip. */
+  function routeCredit(doc, I, xs) {
+    if (!(xs || []).some((x) => x && (x.trips || []).length)) return null;
+    const line = doc.createElement("div");
+    line.className = "rm-credit";
+    line.append(`${I.t("credit_routes")} OSRM`);
+    for (const [text, href] of ROUTE_CREDITS) {
+      const a = doc.createElement("a");
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = text.startsWith("credit_") ? I.t(text) : text;
+      line.append(" · ", a);
+    }
+    return line;
+  }
+
+  const api = { timesFrom, photoless, hidesPhotoless, CSS, render, SAFE_LINK, siteOf, bestOffer, ICONS, safePhotos, moreLine, ROUTE_CREDITS, routeCredit };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RentalCards = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

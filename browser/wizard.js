@@ -208,6 +208,7 @@ function place(card) {
         chosen.textContent = `✓ ${pl.label}`;
       } }, iso(pl.label)));
     }
+    if (r.body.source === "OpenStreetMap") picks.append(RentalSetup.sourceLine(t, r.body.source, "hint"));
   } });
   addr.addEventListener("keydown", (ev) => { if (ev.key === "Enter") find.click(); });
   const modes = el("div", { class: "tiles small" });
