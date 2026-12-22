@@ -6,7 +6,8 @@
  * goes past a limit as data; the card words it. Everything from a listing
  * goes in as text, never as HTML, and Hebrew or English from the listing
  * sits in its own <bdi>, so it never reorders the words around it. A link
- * is only ever to a listing page on a site we read, and a photo only ever
+ * is only ever to a listing page on a site we read, or (v1.67) to Google
+ * Maps directions to the listing's own address, and a photo only ever
  * comes from a site's own image server.
  *
  * v1.31: two views. Simple (the default): shop-style, photo first. Detailed:
@@ -191,6 +192,21 @@
   };
   const siteOf = (url) => Object.keys(LINKS).find((k) => LINKS[k].test(url || "")) || null;
   const SAFE_LINK = { test: (url) => !!siteOf(url) };
+
+  /**
+   * v1.67: directions to the listing, keyless: a Google Maps link with only a
+   * destination (the listing's street and city), so the map starts from
+   * wherever the user is and nothing of theirs goes in the link. Null without
+   * a city, or with only a city: a whole city is no place to drive to.
+   */
+  function directionsUrl(x) {
+    const clean = (v) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
+    const city = clean(x && x.city);
+    const spot = clean(x && x.street) || clean(x && x.neighborhood);
+    if (!city || !spot) return null;
+    const q = spot.includes(city) ? spot : `${spot}, ${city}`;
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q.slice(0, 200))}`;
+  }
 
   // v1.30: an icon for each kind of fact (emoji everyone's system already has)
   const ICONS = {
@@ -490,6 +506,15 @@
         a.rel = "noopener noreferrer";
         into.append(a);
       }
+      const dir = directionsUrl(x);
+      if (dir) {
+        const a = el("a", "rm-link rm-dir", `🧭 ${t("directions")} ↗`);
+        a.href = dir;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.title = t("directions_tip");
+        into.append(a);
+      }
     }
 
     // simple <-> detailed, for this card only
@@ -779,7 +804,7 @@
     return line;
   }
 
-  const api = { timesFrom, photoless, hidesPhotoless, CSS, render, SAFE_LINK, siteOf, bestOffer, ICONS, safePhotos, moreLine };
+  const api = { timesFrom, photoless, hidesPhotoless, CSS, render, SAFE_LINK, siteOf, bestOffer, directionsUrl, ICONS, safePhotos, moreLine };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RentalCards = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
