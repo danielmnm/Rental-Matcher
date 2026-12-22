@@ -91,3 +91,12 @@ test("v1.41: neighbors never share a tint", () => {
   assert.ok(pairs > 10);
   assert.ok(Math.max(...tint.values()) < 8); // the eight tints are enough
 });
+
+test("the map credits OpenStreetMap and its tile server, each with an https link", () => {
+  assert.ok(H.CREDITS.length >= 2);
+  for (const [text, href] of H.CREDITS) {
+    assert.ok(text.trim().length > 0);
+    assert.match(href, /^https:\/\//);
+  }
+  assert.ok(H.CREDITS.some(([t, href]) => /OpenStreetMap contributors/.test(t) && href === "https://www.openstreetmap.org/copyright"));
+});
